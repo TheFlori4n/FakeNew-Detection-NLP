@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Fact-Check</title>
+    <link rel="stylesheet" href="/static/demo/styles.css" />
+</head>
+
+<body>
+    <main class="page">
+        <header>
+            <h1>Fake news Checker</h1>
+        </header>
+
+        <section class="card">
+            <form id="claim-form" method="post">
+                {% csrf_token %}
+                <label for="claim">Nhập claim</label>
+                <textarea id="claim" name="claim" rows="4"
+                    placeholder="Ví dụ: The Eiffel Tower is located in Paris.">{{ claim|default:"" }}</textarea>
+                <button type="submit">Phân tích</button>
+            </form>
+            <p id="error" class="error" hidden></p>
+        </section>
+
+        <section class="layout">
+            <aside class="panel">
+                <div class="card">
+                    <h2>Tiến trình</h2>
+                    <ul id="progress" class="progress"></ul>
+                </div>
+            </aside>
+            <section class="panel">
+                <div class="card">
+                    <h2>Evidence</h2>
+                    <p id="evidence"></p>
+                    <div class="sources">
+                        <h3>Nguồn tham khảo</h3>
+                        <ul id="sources"></ul>
+                    </div>
+                </div>
+
+                <div class="card highlight">
+                    <h2>Kết luận</h2>
+                    <p id="answer"></p>
+                </div>
+            </section>
+        </section>
+
+        <script>
+            const form = document.getElementById("claim-form");
+            const errorEl = document.getElementById("error");
+            const progressEl = document.getElementById("progress");
+            const evidenceEl = document.getElementById("evidence");
+            const sourcesEl = document.getElementById("sources");
+            const answerEl = document.getElementById("answer");
+
+            function resetUI() {
+                errorEl.hidden = true;
+                errorEl.textContent = "";
+                progressEl.innerHTML = "";
+                evidenceEl.textContent = "";
+                sourcesEl.innerHTML = "";
+                answerEl.textContent = "";
+            }
+
+            function addProgress(message) {
+                const li = document.createElement("li");
+                li.textContent = message;
+                progressEl.appendChild(li);
+            }
+
+            form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                resetUI();
+
+                const claim = document.getElementById("claim").value.trim();
+                if (!claim) {
+                    errorEl.textContent = "Vui lòng nhập claim trước khi gửi.";
+                    errorEl.hidden = false;
+                    return;
+                }
+
+                addProgress("Khởi động pipeline...");
+
+                const response = await fetch("/api/verify/stream/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ claim }),
+                });
+
+                if (!response.ok || !response.body) {
+                    errorEl.textContent = "Không thể kết nối tới server.";
+                    errorEl.hidden = false;
+                    return;
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = "";
+
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    buffer = lines.pop() || "";
+
+                    for (const line of lines) {
+                        if (!line.trim()) continue;
+                        const payload = JSON.parse(line);
+
+                        if (payload.type === "step") {
+                            addProgress(payload.message);
+                        }
+
+                        if (payload.type === "evidence") {
+                            evidenceEl.textContent = payload.evidence || "";
+                            sourcesEl.innerHTML = "";
+                            (payload.sources || []).forEach((src) => {
+                                const li = document.createElement("li");
+                                const link = document.createElement("a");
+                                link.href = src;
+                                link.target = "_blank";
+                                link.rel = "noreferrer";
+                                link.textContent = src;
+                                li.appendChild(link);
+                                sourcesEl.appendChild(li);
+                            });
+                        }
+
+                        if (payload.type === "token") {
+                            answerEl.textContent += payload.text;
+                        }
+
+                        if (payload.type === "error") {
+                            errorEl.textContent = payload.message;
+                            errorEl.hidden = false;
+                        }
+                    }
+                }
+            });
+        </script>
+    </main>
+</body>
+
+</html>
