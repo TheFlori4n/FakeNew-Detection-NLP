@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Fact Check</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+</head>
+
+<body>
+    <main class="shell">
+        <header class="hero">
+            <div>
+                <p class="eyebrow">Fact-check pipeline</p>
+                <h1>Fact Check Application</h1>
+                <p class="sub">
+                    Search, retrieve evidence, and generate an explanation with real-time tokens.
+                </p>
+            </div>
+            <div class="status-chip" id="status-chip">
+                <span class="dot" id="status-dot"></span>
+                <span id="status-text">Idle</span>
+            </div>
+        </header>
+
+        <section class="panel">
+            <form id="claim-form" class="claim-form">
+                <label for="claim">Claim</label>
+                <div class="input-row">
+                    <input id="claim" name="claim" type="text" placeholder="The Eiffel Tower is located in Paris."
+                        autocomplete="off" required />
+                    <button type="submit" id="run-btn">Run</button>
+                </div>
+            </form>
+
+            <article class="card output-card">
+                <div class="card-header">Answer</div>
+                <pre id="output"></pre>
+            </article>
+
+            <div class="layout">
+                <div class="stack left-column">
+                    <article class="card">
+                        <div class="card-header">Progress</div>
+                        <div class="log" id="log"></div>
+                    </article>
+                    <article class="card">
+                        <div class="card-header">Sources</div>
+                        <ul class="source-list" id="sources"></ul>
+                    </article>
+                </div>
+                <div class="stack right-column">
+                    <article class="card">
+                        <div class="card-header">Evidence</div>
+                        <div class="content" id="evidence"></div>
+                    </article>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+
+</html>
