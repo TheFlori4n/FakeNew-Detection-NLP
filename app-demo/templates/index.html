@@ -15,7 +15,7 @@
                 <p class="eyebrow">Fact-check pipeline</p>
                 <h1>Fact Check Application</h1>
                 <p class="sub">
-                    Search, retrieve evidence, and generate an explanation with real-time tokens.
+                    Provide context or let the app search the web for evidence.
                 </p>
             </div>
             <div class="status-chip" id="status-chip">
@@ -32,6 +32,9 @@
                         autocomplete="off" required />
                     <button type="submit" id="run-btn">Run</button>
                 </div>
+                <label for="context" class="context-label">Context (optional)</label>
+                <textarea id="context" name="context" rows="6"
+                    placeholder="Paste article or evidence text. Leave blank to search the web."></textarea>
             </form>
 
             <article class="card output-card">

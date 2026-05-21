@@ -158,7 +158,7 @@ def build_prompt(claim, context):
     )
 
 
-def stream_pipeline(claim):
+def stream_pipeline(claim, context=None):
     if not claim:
         yield sse_event("error", {"message": "Claim is required"})
         yield sse_event("done", {"ok": False})
@@ -166,52 +166,64 @@ def stream_pipeline(claim):
 
     with _pipeline_lock:
         try:
-            yield sse_event("status", {"message": "Searching the web..."})
-            max_results = int(os.getenv("MAX_SEARCH_RESULTS", "5"))
-            search_results = search(claim, max_results=max_results)
-            yield sse_event("status", {"message": f"Found {len(search_results)} results"})
-
-            all_chunks = []
-            for idx, res in enumerate(search_results, start=1):
-                url = res.get("href")
-                if not url:
-                    continue
-                yield sse_event(
-                    "source",
-                    {
-                        "title": res.get("title") or url,
-                        "url": url,
-                    },
-                )
-                yield sse_event(
-                    "status",
-                    {
-                        "message": f"Fetching source {idx}/{len(search_results)}",
-                        "url": url,
-                    },
-                )
-                raw_text = get_rawcontext(url)
-                clean_text = process_rawcontext(raw_text)
-                if clean_text:
-                    filtered_text = filter_sentences(clean_text)
-                    chunks = chunking(filtered_text)
-                    all_chunks.extend(chunks)
-
-            if not all_chunks:
-                yield sse_event(
-                    "status",
-                    {"message": "No evidence found. Proceeding with empty context."},
-                )
-                evidence = "No evidence found."
+            provided_context = process_rawcontext(context) if context else ""
+            if provided_context:
+                yield sse_event("status", {"message": "Using provided context"})
+                evidence = provided_context
             else:
-                yield sse_event("status", {"message": "Loading retriever..."})
+                yield sse_event("status", {"message": "Searching the web..."})
+                max_results = int(os.getenv("MAX_SEARCH_RESULTS", "5"))
+                search_results = search(claim, max_results=max_results)
                 yield sse_event(
                     "status",
-                    {
-                        "message": f"Selecting best chunks from {len(all_chunks)} candidates",
-                    },
+                    {"message": f"Found {len(search_results)} results"},
                 )
-                evidence = get_best_chunks(claim, all_chunks, top_k=3)
+
+                all_chunks = []
+                for idx, res in enumerate(search_results, start=1):
+                    url = res.get("href")
+                    if not url:
+                        continue
+                    yield sse_event(
+                        "source",
+                        {
+                            "title": res.get("title") or url,
+                            "url": url,
+                        },
+                    )
+                    yield sse_event(
+                        "status",
+                        {
+                            "message": f"Fetching source {idx}/{len(search_results)}",
+                            "url": url,
+                        },
+                    )
+                    raw_text = get_rawcontext(url)
+                    clean_text = process_rawcontext(raw_text)
+                    if clean_text:
+                        filtered_text = filter_sentences(clean_text)
+                        chunks = chunking(filtered_text)
+                        all_chunks.extend(chunks)
+
+                if not all_chunks:
+                    yield sse_event(
+                        "status",
+                        {
+                            "message": "No evidence found. Proceeding with empty context.",
+                        },
+                    )
+                    evidence = "No evidence found."
+                else:
+                    yield sse_event("status", {"message": "Loading retriever..."})
+                    yield sse_event(
+                        "status",
+                        {
+                            "message": (
+                                f"Selecting best chunks from {len(all_chunks)} candidates"
+                            ),
+                        },
+                    )
+                    evidence = get_best_chunks(claim, all_chunks, top_k=3)
 
             if len(evidence) > MAX_CHARS:
                 evidence = evidence[:MAX_CHARS]
@@ -264,12 +276,13 @@ def index():
 @app.route("/stream")
 def stream():
     claim = request.args.get("claim", "").strip()
+    context = request.args.get("context", "").strip()
     headers = {
         "Cache-Control": "no-cache",
         "X-Accel-Buffering": "no",
     }
     return Response(
-        stream_with_context(stream_pipeline(claim)),
+        stream_with_context(stream_pipeline(claim, context)),
         headers=headers,
         mimetype="text/event-stream",
     )

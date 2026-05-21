@@ -1,5 +1,6 @@
 const form = document.getElementById("claim-form");
 const input = document.getElementById("claim");
+const contextInput = document.getElementById("context");
 const output = document.getElementById("output");
 const log = document.getElementById("log");
 const evidence = document.getElementById("evidence");
@@ -38,6 +39,7 @@ function resetUI() {
 form.addEventListener("submit", (event) => {
     event.preventDefault();
     const claim = input.value.trim();
+    const context = contextInput.value.trim();
     if (!claim) {
         appendLog("Please enter a claim.", "error");
         return;
@@ -52,7 +54,7 @@ form.addEventListener("submit", (event) => {
     setStatus("Starting...", true);
     runBtn.disabled = true;
 
-    const url = `/stream?claim=${encodeURIComponent(claim)}`;
+    const url = `/stream?claim=${encodeURIComponent(claim)}&context=${encodeURIComponent(context)}`;
     source = new EventSource(url);
 
     source.addEventListener("status", (evt) => {

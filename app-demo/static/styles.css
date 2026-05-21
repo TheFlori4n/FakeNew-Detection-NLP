@@ -112,6 +112,21 @@ body[data-running="true"] .dot {
     font-size: 16px;
 }
 
+.context-label {
+    margin-top: 16px;
+}
+
+.claim-form textarea {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: white;
+    font-size: 15px;
+    resize: vertical;
+    min-height: 140px;
+}
+
 .input-row button {
     padding: 14px 24px;
     border-radius: 14px;
